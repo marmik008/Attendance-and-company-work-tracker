@@ -32,6 +32,9 @@ class Attendance(db.Model):
 class Batch(db.Model):
     id = C(S(80), primary_key=True); tenant = C(S(40), primary_key=True)
 
+class Brand(db.Model):
+    tenant = C(S(40), primary_key=True); name = C(S(80)); theme = C(S(20))
+
 def fail(msg, status=400): abort(app.response_class(app.json.dumps({"error": msg}), status, mimetype="application/json"))
 
 @app.before_request
@@ -121,9 +124,17 @@ def logout(): session.clear(); return jsonify(ok=True)
 def data(u):
     att = Attendance.query.filter_by(tenant=u.tenant)
     if u.role == "staff": att = att.filter(func.lower(Attendance.staff) == u.link.lower())
-    return jsonify(me=u.public(), tasks=[t.public() for t in visible(u).order_by(Task.id.desc())],
+    b = db.session.get(Brand, u.tenant)
+    return jsonify(brand=b and dict(name=b.name, theme=b.theme), me=u.public(), tasks=[t.public() for t in visible(u).order_by(Task.id.desc())],
         attendance=[] if u.role == "client" else [dict(staff=a.staff, date=a.date, code=a.code) for a in att],
         users=[x.public() for x in User.query.filter_by(tenant=u.tenant)] if u.role == "admin" else [])
+
+@app.put("/api/branding")
+@auth("admin")
+def branding(u):
+    d = request.get_json()
+    db.session.merge(Brand(tenant=u.tenant, name=text(d, "name", 80), theme=text(d, "theme", 20))); db.session.commit()
+    return jsonify(ok=True)
 
 @app.get("/api/summary")
 @auth("admin", "client")
@@ -240,7 +251,7 @@ def reset_user(u, uid):
     set_password(x, str(request.get_json().get("new", ""))); db.session.commit()
     return jsonify(ok=True)
 
-TABLES = {"users": User, "tasks": Task, "attendance": Attendance, "batches": Batch}
+TABLES = {"users": User, "tasks": Task, "attendance": Attendance, "batches": Batch, "brand": Brand}
 
 @app.get("/api/backup")
 @auth("admin")
@@ -253,7 +264,7 @@ def restore(path):
     """Adds or updates everything in a backup file. Nothing is deleted."""
     with open(path, encoding="utf-8") as f: d = app.json.load(f)
     for k, m in TABLES.items():
-        for row in d[k]: db.session.merge(m(**row))
+        for row in d.get(k, []): db.session.merge(m(**row))
     db.session.commit(); click.echo("Restored.")
 
 @app.cli.command("reset-password")
