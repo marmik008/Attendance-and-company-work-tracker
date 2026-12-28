@@ -14,6 +14,8 @@
 
   const taskRows = () => new Map(ws().tasks.map(t => [t.id, { id:t.id, tenant:state.tenant, date:t.date, assignee:t.assignee, project:t.project, task:t.task, hours:Number(t.hours)||0, status:t.status, note:t.note||'' }]));
   const attRows = () => new Map(ws().attendance.flatMap(r => Object.entries(r.days).filter(([,c]) => c !== '–').map(([date,code]) => [r.staff+'|'+date, { tenant:state.tenant, staff:r.staff, date, code }])));
+  let brandSeen = '';
+  const brand = () => JSON.stringify({ name:ws().brandName || 'Marmik Studios', theme:ws().theme || state.theme || 'forest' });
   const changed = (now, old) => [...now].filter(([k,v]) => JSON.stringify(v) !== JSON.stringify(old.get(k)));
 
   async function pull() {
@@ -25,6 +27,8 @@
     const picked = w.activeStaff;
     w.attendance = [...names].map(staff => ({ staff, days:Object.fromEntries(a.filter(x => x.staff === staff).map(x => [x.date, x.code])) }));
     w.activeStaff = who.role === 'staff' ? who.link : (names.has(picked) ? picked : w.attendance[0]?.staff || '');
+    if (d.brand) { w.brandName = d.brand.name; w.theme = d.brand.theme; }
+    brandSeen = brand(); applyBranding();
     seen = { t:taskRows(), a:attRows() };
     localStorage.setItem(U, JSON.stringify(who.role === 'admin' ? d.users : [who])); sessionStorage.setItem('uid', who.id);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); renderAll();
@@ -35,7 +39,9 @@
     localSave();
     if (!who || who.role === 'client') return;
     const t = taskRows(), a = attRows(), old = seen; seen = { t, a };
+    const look = brand(), newLook = who.role === 'admin' && look !== brandSeen; brandSeen = look;
     queue = queue.then(async () => {
+      if (newLook) await api('branding', 'PUT', JSON.parse(look));
       for (const [id, row] of changed(t, old.t)) await api(old.t.has(id) ? 'tasks/' + id : 'tasks', old.t.has(id) ? 'PATCH' : 'POST', row);
       for (const id of old.t.keys()) if (!t.has(id)) await api('tasks/' + id, 'DELETE');
       for (const [, row] of changed(a, old.a)) if (who.role === 'admin' || row.code === 'L') await api('attendance', 'PUT', row);
