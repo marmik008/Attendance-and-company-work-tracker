@@ -273,4 +273,20 @@ def create_admin(email, password, tenant):
     if len(password) < 8: raise click.ClickException("Use 8+ characters")
     db.session.add(User(email=email.lower(), name="Admin", pw=generate_password_hash(password), role="admin", tenant=tenant, approved=True)); db.session.commit()
 
-with app.app_context(): db.create_all()
+def sync_admin():
+    """ADMIN_EMAIL and ADMIN_PASSWORD (set on Render) define the only admin of the marmik workspace."""
+    email, pw = os.getenv("ADMIN_EMAIL", "").strip().lower(), os.getenv("ADMIN_PASSWORD", "").strip()
+    if not email or not pw: return
+    if "@" not in email or not 8 <= len(pw) <= 128:
+        return app.logger.warning("Admin not set: use a valid email and a password of 8+ characters")
+    x = User.query.filter_by(email=email).first()
+    if x and x.role != "admin": return app.logger.warning("Admin not set: ADMIN_EMAIL belongs to a non-admin account")
+    if not x:
+        x = User(email=email, name="Admin", role="admin", tenant="marmik", approved=True); db.session.add(x)
+    if not x.pw or not check_password_hash(x.pw, pw): x.pw = generate_password_hash(pw)
+    for old in User.query.filter(User.role == "admin", User.tenant == "marmik", User.email != email): db.session.delete(old)
+    db.session.commit()
+
+with app.app_context():
+    db.create_all()
+    sync_admin()
