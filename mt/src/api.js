@@ -21,9 +21,10 @@
     const t = d.tasks, a = d.attendance;
     const w = ws();
     w.tasks = t.map(x => ({ ...x, hours:Number(x.hours) }));
-    const names = new Set([...a.map(x => x.staff), ...t.map(x => x.assignee), ...(who.role === 'staff' ? [who.link] : [])]);
+    const names = new Set([...a.map(x => x.staff), ...t.map(x => x.assignee), ...(who.role === 'staff' ? [who.link] : []), ...d.users.filter(u => u.role === 'staff' && u.approved).map(u => u.link)]);
+    const picked = w.activeStaff;
     w.attendance = [...names].map(staff => ({ staff, days:Object.fromEntries(a.filter(x => x.staff === staff).map(x => [x.date, x.code])) }));
-    w.activeStaff = who.role === 'staff' ? who.link : (w.attendance[0]?.staff || '');
+    w.activeStaff = who.role === 'staff' ? who.link : (names.has(picked) ? picked : w.attendance[0]?.staff || '');
     seen = { t:taskRows(), a:attRows() };
     localStorage.setItem(U, JSON.stringify(who.role === 'admin' ? d.users : [who])); sessionStorage.setItem('uid', who.id);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); renderAll();
