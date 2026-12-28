@@ -1,0 +1,8 @@
+
+#etl-map,#etl-sum,#so-bar{font-size:12px;display:grid;gap:10px}#etl-map select,#etl-map input,#so-bar select,#so-bar input{border:1px solid #cbd5e1;border-radius:8px;padding:5px}
+#etl-map .src{border:1px solid #e2e8f0;border-radius:14px;padding:12px;background:#fff}#etl-map .f{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#etl-sum table,#signoff table{width:100%;border-collapse:collapse}#etl-sum td,#etl-sum th,#signoff td,#signoff th{border-bottom:1px solid #ddd;padding:5px;text-align:left;vertical-align:top}
+#signoff{display:none}
+@media print{body.printing-signoff>*{display:none!important}body.printing-signoff{background:#fff!important}
+body.printing-signoff>#signoff{display:block!important;color:#111;font:11pt/1.45 Manrope,Arial,sans-serif}
+@page{size:A4;margin:16mm}#signoff h1{font-size:18pt;margin:0}#signoff h2{font-size:12pt;margin:16px 0 4px}#signoff tr{break-inside:avoid}.sign{display:flex;gap:40px;margin-top:48px;break-inside:avoid}.sign div{flex:1;border-top:1px solid #111;padding-top:4px}}

@@ -1,0 +1,23 @@
+
+#gate{position:fixed;inset:0;z-index:100;overflow:auto;color:#0f172a;background:radial-gradient(900px 420px at 85% -5%,color-mix(in srgb,var(--brand-primary) 9%,transparent),transparent),var(--page-bg)}
+#gate .w{max-width:1080px;margin:auto;padding:20px}
+#gate nav,#gate .row{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.logo{display:inline-flex;gap:10px;align-items:center;font:600 1.1rem Fraunces,serif}
+.logo i{font-style:normal;width:36px;height:36px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#F3DFB0,#B8924F);color:#1c1606}
+.hero{background:var(--sidebar-bg);color:#fff;border-radius:22px;padding:clamp(24px,6vw,64px);margin-top:20px;box-shadow:0 30px 50px -30px var(--brand-primary);border-top:1px solid #E8C882}
+.hero h1{font:600 clamp(2rem,5vw,3.4rem)/1.15 Fraunces,serif;max-width:15em;margin-bottom:16px}
+.hero p{color:#ffffffc0;max-width:55ch;line-height:1.6;margin-bottom:24px}
+#gate .three{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;margin-top:20px}
+.three>div,#auth{background:#fff;border:1px solid #0f172a12;border-radius:18px;padding:24px;box-shadow:0 1px 2px #0f172a0a,0 16px 40px -24px #0f172a38}
+#gate h3,#auth h2{font:600 1.3rem Fraunces,serif;margin-bottom:8px}
+.three p{color:#64748b;font-size:14px;line-height:1.6}
+.gb,.gl{border-radius:12px;padding:11px 18px;font-weight:700;font-size:14px}
+.gb{background:var(--brand-primary);color:#fff;box-shadow:inset 0 1px 0 #ffffff2e}
+.hero .gb{background:#E8C882;color:#1c1606}
+.gl{background:#fff;border:1px solid #e2e8f0}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-top:20px;align-items:stretch}
+.split .hero{margin:0}.split .hero h1{font-size:2rem}
+#auth{display:grid;gap:12px;align-content:center}
+#auth input,#auth select,#users input{border:1px solid #DDE1E8;border-radius:10px;padding:10px;width:100%;background:#fff}
+#auth p{color:#b91c1c;font-size:13px}#auth button[type=button]{font-size:13px;color:var(--brand-primary);font-weight:700}
+#users{display:grid;gap:12px}#who{font-size:12px;font-weight:700}

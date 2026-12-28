@@ -1,0 +1,20 @@
+
+body{font-family:Manrope,system-ui,sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(900px 420px at 85% -5%,color-mix(in srgb,var(--brand-primary) 9%,transparent),transparent),var(--page-bg);background-attachment:fixed}
+#page-title,main h2,main h3,#brand-name-display,#kpi-total,#kpi-completed,#kpi-hours,#kpi-staff,#donut-text{font-family:Fraunces,Georgia,serif;font-weight:600}
+#page-title{font-size:1.5rem}main h2{font-size:1.05rem}
+.saas-sidebar{position:sticky;top:0;height:100vh;box-shadow:inset -1px 0 0 rgba(212,175,110,.35)}
+#brand-logo-box{background:linear-gradient(135deg,#F3DFB0,#B8924F);color:#1c1606}
+.nav-btn:hover{transform:none}.nav-active{box-shadow:inset 3px 0 0 #D4AF6E}
+.card-ui{border-color:rgba(15,23,42,.07);border-radius:18px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 16px 40px -24px rgba(15,23,42,.22)}
+.card-interactive:hover{transform:translateY(-2px)}.card-interactive:hover .kpi-icon-tile{transform:none}
+.bento-grid{gap:20px}
+.bento-grid>div:first-child{background:var(--sidebar-bg);border-color:transparent}
+.bento-grid>div:first-child p,.bento-grid>div:first-child #kpi-total{color:#fff}
+header{padding-top:.9rem!important;padding-bottom:.9rem!important}
+thead th{background:#F6F7F9;letter-spacing:0;text-transform:none;font-size:12px}
+tbody td{padding-top:.9rem;padding-bottom:.9rem}
+input:not([type=checkbox]),select:not(#active-staff-select),textarea{border-color:#DDE1E8}
+#active-staff-select option{color:#0f172a}
+.btn-brand{box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.btn-brand:hover{transform:translateY(-1px)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

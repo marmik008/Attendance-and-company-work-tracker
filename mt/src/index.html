@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarmikTask Cloud v2</title>
+  <style>/*@include styles/tailwind.css*/</style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
+  <style>/*@include styles/tokens.css*/</style>
+<style>/*@include styles/premium.css*/</style>
+<style>/*@include styles/landing-extras.css*/</style><style>/*@include styles/motion.css*/</style><style>/*@include styles/attendance.css*/</style></head>
+<body class="min-h-screen flex">
+
+  <!-- Desktop Sidebar -->
+  <aside class="saas-sidebar no-print hidden md:flex md:w-64 flex-shrink-0 text-slate-200 flex-col justify-between p-4 md:min-h-screen">
+    <div class="space-y-6">
+      <!-- Brand Header -->
+      <div class="flex items-center gap-3 px-2 pt-1">
+        <div id="brand-logo-box" class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center font-extrabold text-white text-sm">M</div>
+        <div class="min-w-0">
+          <p id="brand-name-display" class="text-sm font-bold text-white truncate">Marmik Studios</p>
+          <p class="text-[10px] text-white/60 uppercase tracking-wider font-semibold">Cloud v2 SaaS</p>
+        </div>
+      </div>
+
+      <!-- Nav Links -->
+      <nav class="space-y-1 text-sm font-medium">
+        <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-btn nav-active w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/80 hover:bg-white/10 transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> <span>Dashboard</span>
+        </button>
+        <button data-tab="worklog" onclick="switchTab('worklog')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/80 hover:bg-white/10 transition">
+          <i data-lucide="clipboard-list" class="w-4 h-4"></i> <span>Daily Work Log</span>
+        </button>
+        <button data-tab="attendance" onclick="switchTab('attendance')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/80 hover:bg-white/10 transition">
+          <i data-lucide="calendar-check-2" class="w-4 h-4"></i> <span>Attendance Matrix</span>
+        </button>
+        <button data-tab="analyzer" onclick="switchTab('analyzer')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/80 hover:bg-white/10 transition">
+          <i data-lucide="zap" class="w-4 h-4"></i> <span>Upload &amp; Auto-ETL</span>
+        </button>
+        <button data-tab="portal" onclick="switchTab('portal')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/80 hover:bg-white/10 transition">
+          <i data-lucide="handshake" class="w-4 h-4"></i> <span>Client Portal</span>
+        </button>
+        <button data-tab="audit" onclick="switchTab('audit')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/80 hover:bg-white/10 transition">
+          <i data-lucide="shield-check" class="w-4 h-4"></i> <span>Audit Log</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Staff View Quick Selector -->
+    <div class="pt-4 border-t border-white/10 space-y-2">
+      <label class="text-[10px] uppercase tracking-wider font-semibold text-white/50 px-1">Active Staff</label>
+      <select id="active-staff-select" onchange="ws().activeStaff=this.value;saveState();showToast('Switched staff to ' + this.value)" class="w-full px-3 py-2 rounded-lg bg-white/10 border border-white/15 text-xs text-white font-medium focus:outline-none">
+      </select>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Header -->
+    <header class="no-print sticky top-0 z-30 bg-white/85 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h1 id="page-title" class="text-lg font-extrabold text-slate-900 truncate">Executive Dashboard</h1>
+        <p class="text-[11px] text-slate-500 hidden sm:block">Tasks, attendance and client approvals in one place</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <select id="tenant-switcher" onchange="switchTenant(this.value)" aria-label="Switch Workspace" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-sm">
+          <option value="marmik">Marmik Studios</option>
+          <option value="apex">Apex Digital Lab</option>
+        </select>
+        <button onclick="openBrandingDrawer()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-sm flex items-center gap-1.5">
+          <i data-lucide="palette" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Branding</span>
+        </button>
+        <button onclick="window.print()" class="px-3 py-2 rounded-xl btn-brand text-xs font-semibold shadow-sm flex items-center gap-1.5">
+          <i data-lucide="printer" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Report</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Views Container -->
+    <main class="p-4 sm:p-6 pb-24 md:pb-6 space-y-4 flex-1 max-w-7xl w-full mx-auto">
+
+      <!-- DASHBOARD (BENTO GRID) -->
+      <section id="tab-dashboard" class="tab-panel tab-animate space-y-4">
+        <div class="bento-grid">
+          <!-- KPI Card 1 -->
+          <div class="kpi card-ui card-interactive p-5 col-span-12 sm:col-span-6 lg:col-span-3 flex flex-col justify-between min-h-[128px]">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Tasks</p>
+              <div class="kpi-icon-tile w-10 h-10 rounded-2xl badge-brand flex items-center justify-center">
+                <i data-lucide="list-checks" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-4">
+              <div class="flex items-baseline gap-2">
+                <p id="kpi-total" class="text-3xl font-extrabold tracking-tight text-slate-900">0</p>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">Across all active projects</p>
+            </div>
+          </div>
+
+          <!-- KPI Card 2 -->
+          <div class="kpi card-ui card-interactive p-5 col-span-12 sm:col-span-6 lg:col-span-3 flex flex-col justify-between min-h-[128px]">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Completed</p>
+              <div class="kpi-icon-tile w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-4">
+              <div class="flex items-baseline gap-2">
+                <p id="kpi-completed" class="text-3xl font-extrabold tracking-tight text-emerald-700">0</p>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">Verified &amp; closed tasks</p>
+            </div>
+          </div>
+
+          <!-- KPI Card 3 -->
+          <div class="kpi card-ui card-interactive p-5 col-span-12 sm:col-span-6 lg:col-span-3 flex flex-col justify-between min-h-[128px]">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Logged Hours</p>
+              <div class="kpi-icon-tile w-10 h-10 rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center">
+                <i data-lucide="clock-3" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-4">
+              <div class="flex items-baseline gap-2">
+                <p id="kpi-hours" class="text-3xl font-extrabold tracking-tight text-slate-900">0h</p>
+                <span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[10px] font-bold">Synced</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">Synced with Attendance Matrix</p>
+            </div>
+          </div>
+
+          <!-- KPI Card 4 -->
+          <div class="kpi card-ui card-interactive p-5 col-span-12 sm:col-span-6 lg:col-span-3 flex flex-col justify-between min-h-[128px]">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Staff</p>
+              <div class="kpi-icon-tile w-10 h-10 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                <i data-lucide="users" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-4">
+              <div class="flex items-baseline gap-2">
+                <p id="kpi-staff" class="text-3xl font-extrabold tracking-tight text-slate-900">0</p>
+                <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold">Active</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">Roster members tracked</p>
+            </div>
+          </div>
+
+          <!-- Completion Rate Donut -->
+          <div class="card-ui p-5 col-span-12 lg:col-span-4 flex flex-col items-center justify-between space-y-3">
+            <div class="w-full flex items-center justify-between">
+              <h2 class="text-sm font-bold text-slate-900">Completion Rate</h2>
+              <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Live</span>
+            </div>
+            <div class="relative w-36 h-36 flex items-center justify-center">
+              <svg viewBox="0 0 36 36" class="w-36 h-36 -rotate-90">
+                <path class="text-slate-100" stroke="currentColor" stroke-width="3.6" fill="none"
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                <path id="donut-arc" stroke="var(--brand-primary)" stroke-width="3.6" stroke-linecap="round" fill="none"
+                  stroke-dasharray="0, 100"
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+              </svg>
+              <span id="donut-text" class="absolute text-2xl font-extrabold text-slate-900">0%</span>
+            </div>
+            <div class="w-full pt-3 border-t border-slate-100 space-y-2">
+              <div id="donut-legend" class="grid grid-cols-2 gap-1.5 text-[11px]"></div>
+              <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+                <span>Synced with Work Log</span>
+                <button onclick="switchTab('worklog')" class="font-bold text-slate-900 hover:underline">View Log →</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Activity & Quick Actions -->
+          <div class="activity card-ui p-5 col-span-12 lg:col-span-8 flex flex-col justify-between space-y-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Recent Activity &amp; Quick Sync</h2>
+                <p class="text-[11px] text-slate-500">Latest audit entries across your workspace</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="switchTab('analyzer')" class="px-3 py-1.5 rounded-xl btn-brand text-xs font-semibold flex items-center gap-1.5">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import CSV / XLSX
+                </button>
+                <button onclick="quickCheckIn()" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700">
+                  Check-In
+                </button>
+              </div>
+            </div>
+            <ul id="dashboard-recent" class="divide-y divide-slate-100 text-xs"></ul>
+          </div>
+
+          <!-- Team Attendance Snapshot -->
+          <div class="card-ui p-5 col-span-12 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-slate-900">Team Attendance Snapshot</h2>
+              <button onclick="switchTab('attendance')" class="text-xs font-bold text-slate-600 hover:text-slate-900">Open Matrix →</button>
+            </div>
+            <div id="dashboard-team-strip" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DAILY WORK LOG -->
+      <section id="tab-worklog" class="tab-panel hidden space-y-4">
+        <div class="card-ui p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Daily Work Log</h2>
+              <p class="text-[11px] text-slate-500">Double-click any row to edit inline or drag cards on Kanban</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="worklog-search" oninput="renderWorkLog()" type="text" placeholder="Search tasks..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-40 sm:w-48" />
+              <select id="worklog-status-filter" onchange="renderWorkLog()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white">
+                <option value="All">All Status</option>
+                <option value="Pending">Pending</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Review">Review</option>
+                <option value="Completed">Completed</option>
+              </select>
+              <button onclick="setWorklogView('table')" id="btn-view-table" class="px-3 py-1.5 rounded-xl text-xs font-semibold badge-brand">Table</button>
+              <button onclick="setWorklogView('kanban')" id="btn-view-kanban" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600">Kanban</button>
+              <button onclick="exportCSV()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold hover:bg-slate-50">Export CSV</button>
+            </div>
+          </div>
+
+          <!-- Quick Add Form -->
+          <form id="log-form" onsubmit="addManualTask(event)" class="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+            <input id="f-date" type="date" required class="px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
+            <input id="f-staff" type="text" placeholder="Staff (e.g. Hirak)" required class="px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
+            <input id="f-project" type="text" placeholder="Project" required class="px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
+            <input id="f-task" type="text" placeholder="Task description" required class="px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs col-span-2 sm:col-span-1" />
+            <input id="f-hours" type="number" step="0.5" min="0.5" placeholder="Hrs" required class="px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
+            <button type="submit" class="btn-brand px-3 py-2 rounded-xl text-xs font-bold">+ Add Log</button>
+          </form>
+
+          <!-- Table View -->
+          <div id="worklog-table-wrap" class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider">
+                <tr>
+                  <th class="p-3 rounded-l-xl">Date</th>
+                  <th class="p-3">Staff</th>
+                  <th class="p-3">Project</th>
+                  <th class="p-3">Task</th>
+                  <th class="p-3">Hours</th>
+                  <th class="p-3">Status</th>
+                  <th class="p-3 rounded-r-xl text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="worklog-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <!-- Kanban View -->
+          <div id="worklog-kanban-wrap" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- ATTENDANCE MATRIX -->
+      <section id="tab-attendance" class="tab-panel hidden space-y-4">
+        <div class="card-ui p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Attendance Matrix</h2>
+              <p class="text-[11px] text-slate-500">Rules: ≥8.5h = P (Present) · 5.0–8.5h = H (Half) · &lt;5.0h = A (Absent) · Click any cell to cycle</p>
+            </div>
+<div class="flex flex-wrap items-center gap-2 text-xs"><b id="week-label"></b><label>Go to week of <input id="week-pick" type="date" class="border rounded-lg px-2 py-1" onchange="pickWeek(this.value)"></label></div>
+<div class="flex gap-1"><button onclick="moveWeek(-1)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold">Previous week</button><button onclick="moveWeek(0)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold">This week</button><button id="week-next" onclick="moveWeek(1)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold">Next week</button></div>
+            <div class="flex items-center gap-2">
+              <input id="new-staff-name" type="text" placeholder="New staff name" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs w-36" />
+              <button onclick="addStaffMember()" class="btn-brand px-3 py-1.5 rounded-xl text-xs font-bold">+ Staff</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider">
+                <tr>
+                  <th class="p-3 text-left rounded-l-xl">Staff</th>
+                  <th class="p-3 text-center" data-day="0"></th>
+                  <th class="p-3 text-center" data-day="1"></th>
+                  <th class="p-3 text-center" data-day="2"></th>
+                  <th class="p-3 text-center" data-day="3"></th>
+                  <th class="p-3 text-center" data-day="4"></th><th class="p-3 text-center" data-day="5"></th><th class="p-3 text-center" data-day="6"></th>
+                  <th class="p-3 text-center rounded-r-xl">Present</th>
+                </tr>
+              </thead>
+              <tbody id="attendance-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- UPLOAD & AUTO-ETL -->
+      <section id="tab-analyzer" class="tab-panel hidden space-y-4">
+        <div class="card-ui p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Smart Tasksheet Analyzer &amp; Auto-ETL</h2>
+              <p class="text-[11px] text-slate-500">Auto-detects staff from filename (e.g. <code>Hirak.tasksheet - Sheet1.csv</code>), computes hours from Start/End time, and filters holidays</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="downloadSampleXLSX()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold hover:bg-slate-50">Sample .xlsx</button>
+              <button onclick="clearAnalyzer()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold hover:bg-slate-50">Clear</button>
+            </div>
+          </div>
+
+          <!-- Dropzone -->
+          <div id="csv-dropzone" class="border-2 border-dashed border-slate-300 rounded-2xl p-7 text-center hover:border-emerald-500 hover:bg-emerald-50/30 transition cursor-pointer">
+            <input id="csv-file-input" type="file" accept=".csv,.xlsx,.xls,.txt" class="hidden" />
+            <div class="flex justify-center mb-1.5 text-slate-400"><i data-lucide="upload-cloud" class="w-8 h-8"></i></div>
+            <p class="text-sm font-semibold text-slate-800">Drop your CSV or Excel (.xlsx) tasksheet here, or click to browse</p>
+            <p id="analyzer-file-status" class="text-xs text-slate-500 mt-1">No file selected yet</p>
+          </div>
+
+          <!-- 3-Step ETL Progress Indicator -->
+          <div id="etl-stepper" class="hidden grid grid-cols-3 gap-2 text-center text-[11px] font-bold">
+            <div id="etl-step-1" class="p-2 rounded-xl bg-slate-100 text-slate-500">1. Extract</div>
+            <div id="etl-step-2" class="p-2 rounded-xl bg-slate-100 text-slate-500">2. Auto-Fix</div>
+            <div id="etl-step-3" class="p-2 rounded-xl bg-slate-100 text-slate-500">3. Synced</div>
+          </div>
+
+          <!-- Multi-sheet selector -->
+          <div id="excel-sheet-picker" class="hidden flex items-center gap-2 text-xs">
+            <span class="font-semibold text-slate-600">Select Sheet:</span>
+            <select id="excel-sheet-select" onchange="loadSelectedExcelSheet(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white"></select>
+          </div>
+
+          <textarea id="analyzer-textarea" rows="5" placeholder="Or paste CSV/TSV rows here (e.g. Date,Task,Start Time,End Time,Project)..." class="w-full p-3 rounded-2xl border border-slate-200 text-xs font-mono bg-slate-50"></textarea>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 mr-2">
+              <input id="auto-etl-toggle" type="checkbox" class="rounded" /> Auto-Normalize &amp; Sync on Upload
+            </label>
+            <button onclick="runTasksheetAnalysis()" class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold">Analyze Tasksheet →</button>
+            <button onclick="autoFixAnalysisIssues()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">Auto-Fix All Issues</button>
+            <button onclick="commitCleanRows(true)" class="btn-brand px-4 py-2 rounded-xl text-xs font-bold">Commit &amp; Sync Everywhere</button>
+          </div>
+
+          <div id="analyzer-results" class="hidden space-y-2">
+            <div id="analyzer-summary" class="text-xs font-semibold text-slate-700"></div>
+            <div class="overflow-x-auto max-h-64 overflow-y-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-[11px] text-left">
+                <thead class="bg-slate-50 sticky top-0 text-slate-500 uppercase">
+                  <tr>
+                    <th class="p-2">Date</th><th class="p-2">Staff</th><th class="p-2">Project</th><th class="p-2">Task</th><th class="p-2">Hours</th><th class="p-2">Check</th>
+                  </tr>
+                </thead>
+                <tbody id="analyzer-preview-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CLIENT PORTAL -->
+      <section id="tab-portal" class="tab-panel hidden space-y-4">
+        <div id="portal-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- AUDIT LOG -->
+      <section id="tab-audit" class="tab-panel hidden space-y-4">
+        <div class="card-ui p-5 space-y-3">
+          <h2 class="text-sm font-bold text-slate-900">Activity Log</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                <tr><th class="p-3">Time</th><th class="p-3">Action</th><th class="p-3">Details</th></tr>
+              </thead>
+              <tbody id="audit-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 flex items-center justify-around px-2 py-2 text-[10px] font-semibold text-slate-500">
+    <button onclick="switchTab('dashboard')" class="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg hover:text-slate-900" aria-label="Dashboard">
+      <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Home</span>
+    </button>
+    <button onclick="switchTab('worklog')" class="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg hover:text-slate-900" aria-label="Work Log">
+      <i data-lucide="clipboard-list" class="w-4 h-4"></i><span>Log</span>
+    </button>
+    <button onclick="switchTab('attendance')" class="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg hover:text-slate-900" aria-label="Attendance">
+      <i data-lucide="calendar-check-2" class="w-4 h-4"></i><span>Attend</span>
+    </button>
+    <button onclick="switchTab('analyzer')" class="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg hover:text-slate-900" aria-label="Upload">
+      <i data-lucide="zap" class="w-4 h-4"></i><span>ETL</span>
+    </button>
+    <button onclick="switchTab('portal')" class="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg hover:text-slate-900" aria-label="Portal">
+      <i data-lucide="handshake" class="w-4 h-4"></i><span>Portal</span>
+    </button>
+    <button onclick="switchTab('audit')" class="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg hover:text-slate-900" aria-label="Activity log">
+      <i data-lucide="shield-check" class="w-4 h-4"></i><span>Audit</span>
+    </button>
+  </nav>
+
+  <!-- Branding Drawer -->
+  <div id="branding-drawer" class="no-print hidden fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-sm h-full p-6 shadow-2xl flex flex-col justify-between overflow-y-auto">
+      <div class="space-y-5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-900">White-Label Branding</h2>
+          <button onclick="closeBrandingDrawer()" aria-label="Close branding drawer" class="text-slate-400 hover:text-slate-700 text-lg font-bold">✕</button>
+        </div>
+        <div class="space-y-2">
+          <label class="text-xs font-semibold text-slate-600">Brand Name</label>
+          <input id="brand-name-input" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        </div>
+        <div class="space-y-2">
+          <p class="text-xs font-semibold text-slate-600">8 Full SaaS Themes</p>
+          <div class="grid grid-cols-2 gap-2" id="theme-preset-grid"></div>
+        </div>
+      </div>
+      <div class="space-y-2 pt-4 border-t border-slate-100">
+        <button onclick="saveBranding()" class="w-full btn-brand py-2.5 rounded-xl text-xs font-bold">Save Branding</button>
+        <button onclick="resetDemoData()" class="w-full py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold">Reset Demo Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="no-print hidden fixed bottom-16 md:bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl flex items-center gap-3">
+    <span id="toast-msg"></span>
+    <button id="toast-undo-btn" class="hidden px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[11px] font-bold">Undo</button>
+  </div>
+
+  <script>/*@include app.js*//*@include etl.js*//*@include app-render.js*/</script>
+<style>/*@include styles/auth.css*/</style>
+<div id="gate" class="no-print"></div>
+<script>/*@include auth.js*/</script>
+<script>/*@include api.js*/</script>
+<style>/*@include styles/import-signoff.css*/</style>
+<div id="signoff"></div>
+<script>/*@include etl-batch.js*/</script>
+<script>/*@include account.js*/</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+
+.card-ui,.three>div,.steps li,.demo,button,.nav-btn{transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s,background-color .2s,filter .2s}
+@media(hover:hover){
+.card-ui:hover,.three>div:hover{transform:translateY(-6px) scale(1.012)!important;box-shadow:0 28px 50px -24px color-mix(in srgb,var(--brand-primary) 45%,transparent)!important}
+/* large panels lift less so tables and forms stay steady */
+.card-ui:has(table,form,input):hover{transform:translateY(-2px)!important}
+.demo:hover{transform:rotate(0) scale(1.04)}.steps li:hover{transform:translateY(-4px)}
+button:not(:disabled):hover{transform:translateY(-2px)!important;filter:brightness(1.05)}
+.nav-btn:hover{transform:translateX(4px)!important}
+tbody tr:hover{background:color-mix(in srgb,var(--brand-primary) 6%,transparent)}
+.kpi:hover .kpi-icon-tile{transform:rotate(-8deg) scale(1.15)}}
+.kpi-icon-tile{transition:transform .25s}
+button:active{transform:scale(.96)!important}
+.tab-panel:not(.hidden),#gate .w{animation:rise .4s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.card-ui:hover,.three>div:hover,button:hover,.nav-btn:hover{transform:none!important}}
