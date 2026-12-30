@@ -55,7 +55,8 @@
       status: who.role === 'staff' && r.status === 'Completed' ? 'Review' : r.status }));
     list.batch ||= Date.now() + '-' + Math.random().toString(36).slice(2);
     queue = queue.then(async () => {
-      const x = await api('import', 'POST', { batch_id:list.batch, rows });
+      const days = window.sheetDays?.text === document.getElementById('analyzer-textarea').value ? window.sheetDays.days : [];
+      const x = await api('import', 'POST', { batch_id:list.batch, rows, days });
       window.lastAnalysisResult = null; await pull(); setEtlStep(3);
       showToast(`Added ${x.added}, skipped ${x.skipped + list.length - rows.length}`);
     }).catch(fail);

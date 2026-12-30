@@ -1,4 +1,4 @@
-import os; os.environ.update(SECRET_KEY="t", DEV="1", DATABASE_URL="sqlite://")
+import os; os.environ.update(SECRET_KEY="t", DEV="1", DATABASE_URL=os.getenv("TEST_DATABASE_URL", "sqlite://"))
 from app import *
 H={"X-App":"1"}
 def client(email):
@@ -49,3 +49,24 @@ def test_rules():
     with app.app_context(): Task.query.delete(); db.session.commit()
     assert app.test_cli_runner().invoke(args=["restore", f.name]).exit_code == 0
     assert len(a.get("/api/data").json["tasks"]) == len(bk["tasks"])
+    os.environ["SYNC_TOKEN"] = "k" * 32
+    row = {"row": 2, "date": "2026-12-30", "assignee": "Zed", "project": "Web", "task": "sheet", "hours": 9, "status": "Review"}
+    send = lambda rows, tok="k" * 32: n.post("/api/sync", json={"tenant": "marmik", "rows": rows}, headers=H | {"X-Sync-Token": tok})
+    assert send([row], "wrong").status_code == 403
+    assert send([row]).json["added"] == 1
+    assert send([row]).json["added"] == 0
+    assert send([row | {"hours": 6}]).json["updated"] == 1
+    assert send([row | {"task": "reworded", "hours": 6}]).json["removed"] == 1
+    assert [t["task"] for t in a.get("/api/data").json["tasks"] if t["assignee"] == "Zed"] == ["reworded"]
+    assert [x["code"] for x in a.get("/api/data").json["attendance"] if x["staff"] == "Zed"] == ["H"]
+    res = n.post("/api/sync", json={"tenant": "marmik", "rows": [], "days": [{"assignee": "Zed", "date": "2026-12-30", "code": "L"}]},
+                 headers=H | {"X-Sync-Token": "k" * 32})
+    assert res.status_code == 200
+    assert [x["code"] for x in a.get("/api/data").json["attendance"] if x["staff"] == "Zed"] == ["L"]
+    s = client("s@x")          # restore brought back the old password
+    one = {"date": "2026-12-01", "assignee": "Zed", "project": "Web", "task": "col", "hours": 8, "status": "Completed"}
+    days = [{"assignee": "Zed", "date": "2026-12-01", "code": "P"}]
+    assert a.post("/api/import", json={"batch_id": "d1", "rows": [one], "days": days}, headers=H).status_code == 200
+    assert [x["code"] for x in a.get("/api/data").json["attendance"] if x["date"] == "2026-12-01"] == ["P"]
+    s.post("/api/import", json={"batch_id": "d2", "rows": [one | {"date": "2026-12-02", "status": "Review"}], "days": [days[0] | {"date": "2026-12-02"}]}, headers=H)
+    assert [x["code"] for x in s.get("/api/data").json["attendance"] if x["date"] == "2026-12-02"] == ["H"]

@@ -1,4 +1,4 @@
-import os, re, time, click
+import os, re, time, click, hashlib, hmac
 from datetime import date
 from functools import wraps
 from flask import Flask, request, session, jsonify, abort
@@ -6,9 +6,15 @@ from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import func
 from werkzeug.security import generate_password_hash, check_password_hash
 
+def db_url():
+    url = os.getenv("DATABASE_URL", "sqlite:///marmik.db")
+    for old in ("postgres://", "postgresql://"):        # Neon gives this form; use the psycopg 3 driver
+        if url.startswith(old): return "postgresql+psycopg://" + url[len(old):]
+    return url
+
 app = Flask(__name__, static_folder="static", static_url_path="")
 DEV = os.getenv("DEV") == "1"
-app.config.update(SECRET_KEY=os.environ["SECRET_KEY"], SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL", "sqlite:///marmik.db"),
+app.config.update(SECRET_KEY=os.environ["SECRET_KEY"], SQLALCHEMY_DATABASE_URI=db_url(), SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True},
     SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=not DEV,
     PERMANENT_SESSION_LIFETIME=8 * 3600, MAX_CONTENT_LENGTH=2_000_000)
 db = SQLAlchemy(app)
@@ -31,6 +37,10 @@ class Attendance(db.Model):
 
 class Batch(db.Model):
     id = C(S(80), primary_key=True); tenant = C(S(40), primary_key=True)
+
+class SheetTask(db.Model):
+    """Remembers which tasks came from the sheet, so a re-sync never touches hand-entered work."""
+    task_id = C(db.BigInteger, primary_key=True, autoincrement=False)
 
 class Brand(db.Model):
     tenant = C(S(40), primary_key=True); name = C(S(80)); theme = C(S(20))
@@ -208,6 +218,13 @@ def import_batch(u):
         if Task.query.filter_by(tenant=u.tenant, date=v["date"], assignee=v["assignee"], task=v["task"]).first(): skipped += 1; continue
         db.session.add(Task(id=base + n, **v)); added += 1; days.add((v["assignee"], v["date"]))
     for who, day in days: mark(u.tenant, who, day)
+    db.session.flush()
+    for x in d.get("days", [])[:5000]:     # attendance column of a tasksheet
+        code, day = x.get("code"), str(x.get("date", ""))
+        who = u.link if u.role == "staff" else str(x.get("assignee", "")).strip()[:80]
+        if u.role == "staff" and code != "L": continue    # staff cannot mark themselves present
+        if who and code in CODES and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+            db.session.merge(Attendance(tenant=u.tenant, staff=who, date=day, code=code))
     db.session.commit()
     return jsonify(added=added, skipped=skipped)
 
@@ -257,6 +274,53 @@ TABLES = {"users": User, "tasks": Task, "attendance": Attendance, "batches": Bat
 @auth("admin")
 def backup(u):
     return jsonify({k: [{c.name: getattr(r, c.name) for c in m.__table__.columns} for r in m.query.filter_by(tenant=u.tenant)] for k, m in TABLES.items()})
+
+def sync_token():
+    path = os.path.join(app.root_path, ".synctoken")
+    if os.getenv("SYNC_TOKEN"): return os.environ["SYNC_TOKEN"]
+    return open(path).read().strip() if os.path.exists(path) else ""
+
+@app.post("/api/sync")
+def sheet_sync():
+    token = sync_token()
+    if len(token) < 24 or not hmac.compare_digest(request.headers.get("X-Sync-Token", "").encode(), token.encode()): fail("Not allowed", 403)
+    d = request.get_json(); tenant = d.get("tenant")
+    if tenant not in TENANTS: fail("Unknown workspace")
+    bot = User(role="admin", tenant=tenant)
+    keep, days, errors, added, updated = set(), set(), [], 0, 0
+    for r in d.get("rows", [])[:5000]:
+        try:
+            if r.get("off"):
+                v = clean(bot, r | {"hours": 0, "project": "-", "task": "-", "status": "Pending"})
+                db.session.merge(Attendance(tenant=tenant, staff=v["assignee"], date=v["date"], code="L")); continue
+            v = clean(bot, r)
+        except Exception as e:
+            if not getattr(e, "response", None): raise
+            errors.append(f"Row {r.get('row')}: {e.response.get_json()['error']}"); continue
+        key = "|".join((tenant, v["date"], v["assignee"].lower(), v["project"].lower(), v["task"].lower()))
+        tid = int(hashlib.sha256(key.encode()).hexdigest()[:13], 16)
+        t = db.session.get(Task, tid)
+        if not t:
+            db.session.add(Task(id=tid, **v)); db.session.merge(SheetTask(task_id=tid)); added += 1
+        elif t.status != "Completed":
+            status = t.status if t.note or t.status == "Review" else v["status"]   # keep client decisions
+            if (t.hours, t.status) != (v["hours"], status): t.hours, t.status = v["hours"], status; updated += 1
+        keep.add(tid); days.add((v["assignee"], v["date"])); db.session.flush()
+    removed = 0
+    if not errors:   # rows deleted or reworded in the sheet
+        for who, day in days:
+            for t in Task.query.filter_by(tenant=tenant, assignee=who, date=day):
+                mine = db.session.get(SheetTask, t.id)
+                if mine and t.id not in keep and t.status != "Completed":
+                    db.session.delete(t); db.session.delete(mine); removed += 1
+    for who, day in days: mark(tenant, who, day)
+    db.session.flush()
+    for x in d.get("days", [])[:5000]:     # the sheet's own attendance column wins
+        who, day, code = str(x.get("assignee", ""))[:80], str(x.get("date", "")), x.get("code")
+        if who and code in CODES and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+            db.session.merge(Attendance(tenant=tenant, staff=who, date=day, code=code))
+    db.session.commit()
+    return jsonify(added=added, updated=updated, removed=removed, errors=errors[:20])
 
 @app.cli.command("restore")
 @click.argument("path", type=click.Path(exists=True))

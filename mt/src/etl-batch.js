@@ -4,6 +4,7 @@ const $=id=>document.getElementById(id), F=['date','staff','project','task','hou
 const RX={date:/date|day/,staff:/staff|name|assignee|employee|resource/,project:/project|client/,task:/task|work|activity|description|particular/,hours:/hour|hrs|duration|time spent/,start:/start|in time|from|^in$/,end:/\bend\b|end time|out time|^to$|^out$/,status:/status|remark/};
 const STRICT={date:/^date$/,task:/^(task|task description|work done)$/,hours:/^(total )?hours$/,start:/^start( time)?$/,end:/^end( time)?$/};
 let sources=[];
+const isSheet=g=>g.slice(0,10).some(r=>['task','start'].every(k=>r.some(c=>c.toLowerCase().startsWith(k)))&&r.some(c=>/^(present|attendance)/i.test(c)));
 const me=()=>{try{return JSON.parse(localStorage.getItem('marmik_users')).find(u=>String(u.id)===sessionStorage.getItem('uid'))}catch{return null}};
 const pad=n=>String(n).padStart(2,'0');
 const str=v=>{if(!(v instanceof Date))return String(v??'').trim();const d=new Date(v.getTime()+30000);
@@ -11,6 +12,9 @@ const str=v=>{if(!(v instanceof Date))return String(v??'').trim();const d=new Da
 
 function addSource(label,grid,file){
  grid=grid.map(r=>r.map(str)).filter(r=>r.some(Boolean));if(grid.length<2)return;
+ if(isSheet(grid)){const who=me()?.role==='staff'?me().link:inferStaffFromFileName(file)||ws().activeStaff||'Imported Staff',d=convert(grid,who,localISO());
+  sources.push({label,auto:true,ok:true,head:0,staff:who,map:{date:0,staff:1,project:2,task:3,hours:4,start:-1,end:-1,status:5},days:d.days,
+   grid:[['Date','Staff','Project','Task','Hours','Status'],...d.rows.map(r=>[r.date,r.assignee,r.project,r.task,String(r.hours),r.status])]});return}
  let head=grid.slice(0,10).findIndex(r=>r.filter(c=>Object.values(RX).some(x=>x.test(c.toLowerCase()))).length>=2);if(head<0)head=0;
  const s={label,grid,head,staff:inferStaffFromFileName(file)||ws().activeStaff||''};guess(s);
  const h=grid[head].map(c=>c.toLowerCase()),has=k=>h.some(c=>STRICT[k].test(c));
@@ -21,11 +25,12 @@ async function load(files){sources=[];const bad=[];
  for(const f of files){try{const text=/\.(csv|txt|tsv)$/i.test(f.name);
   if(text){const lines=(await f.text()).replace(/^\ufeff/,'').split(/\r?\n/),d=lines[0].includes('\t')?'\t':',';addSource(f.name,lines.map(l=>splitCsvLine(l,d)),f.name)}
   else{const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',cellDates:true});
-   wb.SheetNames.forEach(n=>addSource(wb.SheetNames.length>1?f.name+' / '+n:f.name,XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''}),f.name))}
+   let tabs=wb.SheetNames.map(n=>[n,XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''})]);const own=tabs.filter(t=>isSheet(t[1].map(r=>r.map(str))));if(own.length)tabs=own;
+   tabs.forEach(([n,g])=>addSource(tabs.length>1?f.name+' / '+n:f.name,g,f.name))}
  }catch{bad.push(f.name)}}
  $('analyzer-file-status').textContent=`${sources.length} sheet(s) from ${files.length} file(s)`+(bad.length?`. Could not read: ${bad.join(', ')}`:'');draw();build()}
 
-function draw(){$('etl-map').innerHTML=sources.map((s,i)=>`<div class="src"><b>${esc(s.label)}</b> ${s.ok?'Columns confirmed':'<span style="color:#b45309;font-weight:700">Please confirm the columns</span>'}
+function draw(){$('etl-map').innerHTML=sources.map((s,i)=>s.auto?`<div class="src"><b>${esc(s.label)}</b> Tasksheet converted automatically for ${esc(s.staff)}: ${s.grid.length-1} task rows</div>`:`<div class="src"><b>${esc(s.label)}</b> ${s.ok?'Columns confirmed':'<span style="color:#b45309;font-weight:700">Please confirm the columns</span>'}
 <div class="f"><label>Header row <input type="number" min="1" max="${s.grid.length}" value="${s.head+1}" style="width:60px" onchange="etlSet(${i},'head',this.value)"></label>
 ${F.map(k=>`<label>${k} <select onchange="etlSet(${i},'${k}',this.value)"><option value="-1">none</option>${s.grid[s.head].map((c,j)=>`<option value="${j}" ${s.map[k]===j?'selected':''}>${esc(c||'Column '+(j+1))}</option>`).join('')}</select></label>`).join('')}
 <label>Staff if blank <input value="${esc(s.staff)}" onchange="etlSet(${i},'staff_default',this.value)"></label></div>
@@ -40,6 +45,7 @@ function build(){const sum=$('etl-sum');window.lastAnalysisResult=null;$('analyz
   const who=u?.role==='staff'?u.link:g('staff')||s.staff||'Imported Staff';from.push(s.label);
   out.push([g('date'),who,g('project'),g('task'),g('hours'),g('start'),g('end'),g('status')].map(q).join(','))}));
  if(from.length){$('analyzer-textarea').value=out.join('\n');runTasksheetAnalysis()}
+ window.sheetDays={text:$('analyzer-textarea').value,days:sources.flatMap(s=>s.days||[])};
  const t={};(window.lastAnalysisResult||[]).forEach((r,i)=>{const x=t[r.assignee]||={rows:0,hours:0,off:0,flag:0,files:new Set()};x.rows++;x.files.add(from[i]);if(r.isOffDay)x.off++;else x.hours+=r.hours||0;if(r.warnings.length)x.flag++});
  sum.innerHTML=`<b>Per-staff summary, nothing saved yet</b><table><tr><th>Staff</th><th>Files</th><th>Rows</th><th>Hours</th><th>Off days</th><th>Flagged</th></tr>${Object.entries(t).map(([n,x])=>`<tr><td>${esc(n)}</td><td>${esc([...x.files].join(', '))}</td><td>${x.rows}</td><td>${x.hours.toFixed(1)}</td><td>${x.off}</td><td>${x.flag}</td></tr>`).join('')}</table>
  <p>${blank?blank+' row(s) without a date were left out. ':''}${from.length>2000?'More than 2000 rows: import fewer files at a time.':'Check the preview, then commit.'}</p>`}
