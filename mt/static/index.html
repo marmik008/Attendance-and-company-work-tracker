@@ -1374,7 +1374,7 @@ function renderUsers(){const box=document.getElementById('users');if(!admin()){b
  <button class="btn-brand px-3 py-2 rounded-lg font-bold">Create account</button></form>`;
  box.innerHTML=form+(load().filter(u=>u.role!=='admin').map(u=>`<div class="border-t pt-3 text-xs space-y-2"><b>${esc(u.name)}</b> (${esc(u.role)}, ${esc(u.email)}, ${esc(u.tenant)}) ${u.approved?'Active':'Waiting for approval'}
  <input id="l-${u.id}" value="${esc(u.link)}" placeholder="${u.role==='staff'?'Name used in the work log':'Project names, separated by commas'}">
- <button class="btn-brand px-3 py-1.5 rounded-lg" onclick="setUser('${u.id}',true)">${u.approved?'Save':'Approve'}</button> <button class="border px-3 py-1.5 rounded-lg" onclick="setUser('${u.id}',false)">Block</button></div>`).join('')||'<p class="text-xs">No staff or client accounts yet. Create one above.</p>')}
+ <button class="btn-brand px-3 py-1.5 rounded-lg" onclick="setUser('${u.id}',true)">${u.approved?'Save':'Approve'}</button> <button class="border px-3 py-1.5 rounded-lg" onclick="setUser('${u.id}',false)">Block</button> <button class="border px-3 py-1.5 rounded-lg" style="color:#dc2626" onclick="delUser('${u.id}')">Delete</button></div>`).join('')||'<p class="text-xs">No staff or client accounts yet. Create one above.</p>')}
 window.addUser=async e=>{e.preventDefault();if(!admin())return deny();
  const d=Object.fromEntries(new FormData(e.target)),email=d.email.trim().toLowerCase(),id=String(Date.now()),pw=await hash(d.pass,id),all=load();
  if(all.some(u=>u.email===email))return showToast('That email already has an account');
@@ -1482,6 +1482,10 @@ addEventListener('DOMContentLoaded',enter);
   window.reviewTask = async (id, good) => {
     const why = document.getElementById('note-' + id).value.trim();
     try { await api(`tasks/${id}/review`, 'POST', { ok:good, why }); await pull(); showToast(good ? 'Approved' : 'Changes requested'); } catch (e) { fail(e); }
+  };
+  window.delUser = async id => {
+    if (!window.confirm('Delete this account? Tasks and attendance are kept.')) return;
+    try { await api('users/' + id, 'DELETE'); await pull(); switchTab('users'); showToast('Account deleted'); } catch (e) { fail(e); }
   };
   window.setUser = async (id, approved) => {
     try { await api('users/' + id, 'PATCH', { approved, link:document.getElementById('l-' + id).value }); await pull(); switchTab('users'); showToast(approved ? 'Access saved' : 'Access blocked'); } catch (e) { fail(e); }

@@ -66,6 +66,10 @@
     const why = document.getElementById('note-' + id).value.trim();
     try { await api(`tasks/${id}/review`, 'POST', { ok:good, why }); await pull(); showToast(good ? 'Approved' : 'Changes requested'); } catch (e) { fail(e); }
   };
+  window.delUser = async id => {
+    if (!window.confirm('Delete this account? Tasks and attendance are kept.')) return;
+    try { await api('users/' + id, 'DELETE'); await pull(); switchTab('users'); showToast('Account deleted'); } catch (e) { fail(e); }
+  };
   window.setUser = async (id, approved) => {
     try { await api('users/' + id, 'PATCH', { approved, link:document.getElementById('l-' + id).value }); await pull(); switchTab('users'); showToast(approved ? 'Access saved' : 'Access blocked'); } catch (e) { fail(e); }
   };

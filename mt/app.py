@@ -108,7 +108,7 @@ def home(): return app.send_static_file("index.html")
 def register():
     d = request.get_json()
     email, pw = text(d, "email", 190).lower(), str(d.get("pass", ""))
-    if not re.fullmatch(r"[@gmail\.com", email) or not 8 <= len(pw) <= 128: fail("Enter a valid email and a password of 8+ characters")
+    if not re.fullmatch(r"[^@\s]+@gmail\.com", email)or not 8 <= len(pw) <= 128: fail("Enter a valid email and a password of 8+ characters")
     if d.get("role") not in ("staff", "client") or d.get("tenant") not in TENANTS: fail("Invalid role or workspace")
     if User.query.filter_by(email=email).first(): fail("That email is already registered")
     db.session.add(User(email=email, name=text(d, "name", 80), pw=generate_password_hash(pw), role=d["role"], tenant=d["tenant"])); db.session.commit()
@@ -250,11 +250,19 @@ def sheet_staff():
 def create_user(u):
     d = request.get_json()
     email, pw, role = text(d, "email", 190).lower(), str(d.get("pass", "")), d.get("role")
-    if not re.fullmatch(r"[@gmail\.com", email) or not 8 <= len(pw) <= 128: fail("Enter a valid email and a password of 8+ characters")
+    if not re.fullmatch(r"[^@\s]+@gmail\.com", email) or not 8 <= len(pw) <= 128: fail("Enter a valid email and a password of 8+ characters")
     if role not in ("staff", "client"): fail("Invalid role")
     if User.query.filter_by(email=email).first(): fail("That email already has an account")
     db.session.add(User(email=email, name=text(d, "name", 80), pw=generate_password_hash(pw), role=role, tenant=u.tenant, approved=True, link=text(d, "link", 500)))
     db.session.commit(); make_sheet(User.query.filter_by(email=email).one()); return jsonify(ok=True)
+
+@app.delete("/api/users/<int:uid>")
+@auth("admin")
+def delete_user(u, uid):
+    x = User.query.filter_by(id=uid, tenant=u.tenant).first() or fail("User not found", 404)
+    if x.role == "admin": fail("Not allowed", 403)
+    db.session.delete(x); db.session.commit()      # tasks and attendance are kept
+    return jsonify(ok=True)
 
 @app.patch("/api/users/<int:uid>")
 @auth("admin")
