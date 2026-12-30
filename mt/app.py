@@ -1,4 +1,5 @@
-import os, re, time, click, hashlib, hmac
+import os, re, time, json, click, hashlib, hmac
+from urllib.request import Request, urlopen
 from datetime import date
 from functools import wraps
 from flask import Flask, request, session, jsonify, abort
@@ -228,6 +229,22 @@ def import_batch(u):
     db.session.commit()
     return jsonify(added=added, skipped=skipped)
 
+def make_sheet(x):
+    """Ask the Google script to create and share a sheet. A failure never blocks the account; the 8 p.m. run retries."""
+    url, token = os.getenv("SHEET_URL", ""), sync_token()
+    if not url or len(token) < 24 or x.role != "staff" or not x.approved or x.tenant != "marmik": return
+    try:
+        body = json.dumps({"token": token, "name": x.link, "email": x.email}).encode()
+        with urlopen(Request(url, body, {"Content-Type": "application/json"}), timeout=25) as r:
+            if not json.load(r).get("ok"): app.logger.warning("Sheet not created for user %s", x.id)
+    except Exception: app.logger.exception("Sheet not created for user %s", x.id)
+
+@app.get("/api/sheets/staff")
+def sheet_staff():
+    token = sync_token()
+    if len(token) < 24 or not hmac.compare_digest(request.headers.get("X-Sync-Token", "").encode(), token.encode()): fail("Not allowed", 403)
+    return jsonify(staff=[{"name": x.link, "email": x.email} for x in User.query.filter_by(tenant="marmik", role="staff", approved=True)])
+
 @app.post("/api/users")
 @auth("admin")
 def create_user(u):
@@ -237,7 +254,7 @@ def create_user(u):
     if role not in ("staff", "client"): fail("Invalid role")
     if User.query.filter_by(email=email).first(): fail("That email already has an account")
     db.session.add(User(email=email, name=text(d, "name", 80), pw=generate_password_hash(pw), role=role, tenant=u.tenant, approved=True, link=text(d, "link", 500)))
-    db.session.commit(); return jsonify(ok=True)
+    db.session.commit(); make_sheet(User.query.filter_by(email=email).one()); return jsonify(ok=True)
 
 @app.patch("/api/users/<int:uid>")
 @auth("admin")
@@ -246,7 +263,7 @@ def set_user(u, uid):
     if x.role == "admin": fail("Not allowed", 403)
     d = request.get_json(); x.approved = d.get("approved") is True; x.link = str(d.get("link", "")).strip()[:500]
     if x.approved and not x.link: fail("Fill in the name or projects first")
-    db.session.commit(); return jsonify(ok=True)
+    db.session.commit(); make_sheet(x); return jsonify(ok=True)
 
 def set_password(x, pw):
     if not 8 <= len(pw) <= 128: fail("Use 8 to 128 characters")
